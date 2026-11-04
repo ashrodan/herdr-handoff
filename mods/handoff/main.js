@@ -8,13 +8,14 @@
 // the CLI and reads its JSON.
 //
 // Open: `mod.open:handoff` (bind a key in keys.json, or the palette), or
-// `herdr-app do mod.open --name handoff`. Props: {space?} (default: the
-// focused space). Commands: handoff.to:<machine|here>, handoff.agent:<name>,
+// `herdr-app do mod.open --name handoff`, the handoff-button mod, or the
+// handoff-menu terminal right-click. Props: {space?} or {terminal?}
+// (default: the focused space). Commands: handoff.to:<machine|here>, handoff.agent:<name>,
 // handoff.resume (toggle), handoff.send, handoff.refresh, handoff.close.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, machines, spaces, focused, theme, props, closeOverlay, run, nextCommand, readTextFile, home, setShared, notify } from "herdr";
+import { exec, machines, spaces, terminals, panes, focused, theme, props, closeOverlay, run, nextCommand, readTextFile, home, setShared, notify } from "herdr";
 import { CLI } from "./where.js";
 
 const I = (name) => `mods/workspace-chrome/${name}.svg`;
@@ -78,10 +79,22 @@ export default class Handoff extends View {
 
   // The space to hand off and the folder in it: the focused terminal's folder
   // when it is in that space, else the space's folder.
+  // props.terminal (a right-click on it): that terminal's folder and space.
   findSource() {
     const f = focused();
-    const id = props()?.space ?? f?.space;
-    const sp = spaces().find((s) => s.id === id);
+    const p = props() ?? {};
+    if (p.terminal) {
+      const term = terminals().find((x) => x.address === p.terminal);
+      const pane = panes().find((x) => x.terminal === p.terminal);
+      const machine = p.terminal.includes("/") ? p.terminal.split("/")[0] : null;
+      // The space: the one holding the terminal's pane, else its label.
+      const label = term?.labels?.["herdr.space"];
+      const sp = spaces().find((s) => (pane && s.tabs.some((tb) => tb.id === pane.tab)) || (label && (s.id === label || s.id === `${machine}/${label}`)));
+      const spaceId = sp?.id ?? label ?? null;
+      const dir = pane?.cwd || term?.cwd || sp?.folder || null;
+      return { id: sp?.id ?? spaceId, name: sp?.name ?? p.terminal, machine, dir, branch: sp?.branch ?? null, terminal: p.terminal };
+    }
+    const sp = spaces().find((s) => s.id === (p.space ?? f?.space));
     if (!sp) return null;
     const dir = f?.space === sp.id && f?.cwd ? f.cwd : sp.folder || null;
     return { id: sp.id, name: sp.name, machine: sp.machine ?? null, dir, branch: sp.branch };
@@ -99,6 +112,7 @@ export default class Handoff extends View {
     const s = this.source;
     const a = [cmd, "--from", s.dir, "--to", this.to, "--json"];
     if (s.machine) a.push("--on-from", s.machine);
+    if (s.terminal) a.push("--terminal", s.terminal);
     if (this.agent) a.push("--agent", this.agent);
     if (this.resume) a.push("--resume");
     if (this.stopLocal) a.push("--stop-local");

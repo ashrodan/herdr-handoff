@@ -261,6 +261,11 @@ menu (`new-menu`) lists `knownAgents()` only.
      dialog; `mod.open` toggles it), also reachable from the palette
      (`app.palette` → `mod.open`);
   2. the dialog reads the focused space (`focused().space`) as the source.
+- Added later (2026-11-04): a `handoff-button` block beside the ship-it bar,
+  and terminal right-click through the layout's `terminal_menu`
+  (`handoff-menu`, a copy of the shipped `menu` with "Hand off…" added; it
+  passes the clicked terminal, so the CLI gets `--terminal`). The copy must
+  be refreshed by hand when Herdr's `menu` changes.
 - Ask Herdr for a menu extension point (for example items from
   `shared("menu.space.items")`). Until then, no Space menu item.
 

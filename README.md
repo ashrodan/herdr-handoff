@@ -9,11 +9,25 @@ work. See [SPEC.md](SPEC.md), including the spike results.
 ## Try it
 
 ```sh
-scripts/install.sh --key cmd-shift-y   # copy the mod into Herdr, bind a key (optional)
+scripts/install.sh --key cmd-shift-y --layout <your layout>
 ```
 
-Then focus a space whose terminal is in a git checkout and press the key (or
-run `herdr-app do mod.open --name handoff`, or `mod.open` from the palette).
+This copies three mods into Herdr: `handoff` (the dialog), `handoff-button` and
+`handoff-menu`. `--key` binds the key to the dialog. `--layout` adds two
+things to that layout (it backs the layout up once to
+`<name>.json.before-handoff`):
+
+- a **Hand off** button beside the `ship-it` bar (`--beside <block id>` picks
+  another block; without one, beside the tabs bar);
+- **Hand off…** on terminal right-click. Right-click an agent's pane to hand
+  off that agent and its checkout. The menu is a copy of Herdr's `menu` mod
+  with one item added, because a layout's `terminal_menu` replaces the whole
+  menu.
+
+Herdr's own layouts (`main`, `terminals`, `win98`) are refused: clone one
+first. The dialog also opens with `herdr-app do mod.open --name handoff` or
+`mod.open` in the palette.
+
 Pick a machine: the dialog shows what moves and every step. **Hand off** runs
 it and shows each step; **Open the new space** goes there.
 
@@ -44,7 +58,7 @@ command, so these are how a script drives it):
 
 The dialog only runs the CLI (`plan --json`, then `send --json --events
 <file>`) and reads its JSON; it writes nothing itself. Herdr has no hook for a
-Space menu item yet (SPEC.md, spike 5), so it opens by key or palette.
+Space menu item yet (SPEC.md, spike 5).
 
 ## Use
 
