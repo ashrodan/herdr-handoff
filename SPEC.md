@@ -1,6 +1,6 @@
 # herdr-handoff: move a space or worktree to another Herdr machine
 
-Status: design, nothing built yet. Written 2026-11-04 from Herdr's
+Status: spikes done (see Spike results); CLI being built. Written 2026-11-04 from Herdr's
 `~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`, the shipped `worktree` mod,
 `hc --help`, and live probes of the two machines named below.
 
@@ -36,7 +36,8 @@ Limits found:
   shows its result.
 - `writeTextFile` and `watchFolder` work here only. Poll remote state.
 - `hc exec` stops a command after 60 s by default (`--timeout` up to 600).
-  Large bundles must stream, not wait on one call; or fall back to `git push`.
+- `hc exec -i` / `hc file write` take at most 8 MB of stdin, and `hc exec`
+  keeps at most 8 MB of stdout (spike 3). Every transfer is chunked.
 - A remote space's layout is that machine's `herdr-app` doc. Structural
   commands fail while that machine is unavailable: check `machines()` layout
   is `ready` first.
@@ -69,7 +70,7 @@ the target folder, the agent and session it found, and every command.
    `--no-optional-locks -c core.fsmonitor=false -c diff.autoRefreshIndex=false`).
    Repo root, branch, `origin` URL, HEAD, upstream, `git status --porcelain=v2 -z`.
 2. **Find a base on the target.** In order:
-   a. a clone there with the same `origin` URL (search `~/dev/*`,
+   a. a clone there with the same `origin` URL (search `~/*`, `~/dev/*`,
       `~/.herdr/worktrees/<repo>/*` common dir, and a configured list);
    b. else `git clone <origin>` there into `~/dev/<repo>` (needs the
       target's own git credentials; test with `git ls-remote` first);
@@ -91,12 +92,14 @@ the target folder, the agent and session it found, and every command.
      blob hashes via `git hash-object`).
 6. **Move the conversation** (`--resume`, best effort, see Spikes):
    - Claude Code: `~/.claude/sessions/<pid>.json` → session id →
-     `~/.claude/projects/<slug(cwd)>/<id>.jsonl`. Copy to the target's
-     `~/.claude/projects/<slug(new cwd)>/<id>.jsonl`, rewrite the old cwd in
-     it, start `claude --resume <id>`. Slug = path with `/` and `.` as `-`
-     (seen on the remotes: `-home-exedev--herdr-worktrees-…`).
-   - omp/pi: `~/.omp/agent/sessions/<folder>/<time>_<id>.jsonl`; find the
-     resume flag first.
+     `~/.claude/projects/<slug(cwd)>/<id>.jsonl`. Copy it unchanged to the
+     target's `~/.claude/projects/<slug(new cwd)>/<id>.jsonl` and start
+     `claude --resume <id>`. No `cwd` rewrite (spike 1). Slug = every
+     non-alphanumeric character as `-`.
+   - omp: `~/.omp/agent/sessions/<folder>/<time>_<id>.jsonl`. Copy it,
+     rewrite the `cwd` in its `session` header line, start
+     `omp --resume <path>`. Opt-in only: the model must be set up on the
+     target (spike 2).
    - The session lookup code exists in herdr-monitor `lib/transcript.js`
      (pid → session file, exact). Copy it, do not import across repos.
 7. **Write the handoff note** (always, also with `--resume`):
@@ -158,6 +161,107 @@ needed).
 4. `space.new --machine dai` from `herdr-app do`: the returned id, and the
    space's terminal address (`dai/t…`).
 5. Which `menu` hook adds a Space menu item without forking the shipped mod.
+
+### Spike results (2026-11-04)
+
+Run from this Mac (hc 0.1.17, Claude Code 2.1.318, omp 18.15.0) against
+`ar-general-dev` and `dai` (both hc 0.1.16). Every scratch folder, session
+file and demo space was removed afterwards.
+
+**Machine facts found on the way**
+
+- `dai` has Claude Code 2.1.228 but is **not logged in**
+  (`claude auth status`: `loggedIn: false`; `claude -p` fails with "OAuth
+  session expired"). An agent started there stops at the login screen. Fix:
+  run `claude /login` on `dai` once. `ar-general-dev` is logged in (2.1.311).
+- On both remotes repos live in `~/<repo>` (`~/dash-ai-agent`), not
+  `~/dev/<repo>` (no `~/dev` on `dai`). The base search must look in `~/*`
+  as well as `~/dev/*`.
+- `hc exec --on` runs a non-login shell. Agents' PATH and keys are in the
+  login shell, so agent commands run through `bash -lc`.
+
+**1. Claude Code resume on another machine and folder: works, no rewrite.**
+A session made here in `/private/tmp/hh-spike/s1` (475 KB, 23 `cwd` fields)
+was copied unchanged to `ar-general-dev` at
+`~/.claude/projects/-home-exedev-hh-spike-s1/<id>.jsonl`. Then
+`claude --resume <id> -p …` in `~/hh-spike-s1` answered with the code word
+from the first turn. An older Claude (2.1.311) read a file written by a newer
+one (2.1.318).
+- The `cwd` fields need **no** rewrite. Old turns keep the old path; new turns
+  are appended to the same file with the new `cwd`.
+- Claude finds the session by id in **any** project folder: a resume from a
+  second folder (`~/hh-spike-s2`) also worked and appended to the file in
+  `-home-exedev-hh-spike-s1`. We still copy it to `slug(new cwd)`, so that
+  herdr-monitor's exact lookup and `claude --continue` find it.
+- Slug rule (from herdr-monitor `projectSlug`, confirmed): every
+  non-alphanumeric character becomes `-`.
+- In a Herdr space (spike 4), `argv: ["claude","--resume",<id>]` showed the
+  old conversation, and `--task` arrived as the next message of that
+  conversation.
+
+**2. omp: `--resume <path>` loads a moved file; the model is the problem.**
+- Flags: `-r, --resume=<id prefix | path>`, `-c, --continue`,
+  `--session-dir`, `--model`. Sessions are
+  `~/.omp/agent/sessions/<folder>/<time>_<id>.jsonl`. The folder is
+  `-<path under home, / → ->` for folders under home
+  (`-.herdr-worktrees-dash-ai-agent-x`), else `--<abs path, / → ->--`
+  (`--private-tmp-hh-spike-o1--`).
+- Session format v3 keeps `cwd` only in the `session` header line.
+  Resume **by id** refuses when that folder is missing on the target
+  ("belongs to a directory that no longer exists … run interactively to move
+  it"). Resume **by path**, or by id after rewriting the header `cwd`, loads it.
+- Then omp restores the session's model. `xai-oauth/grok-4.7` from here was
+  not set up on `ar-general-dev` ("Could not restore model"). `--model haiku`
+  failed (no Anthropic key there); `--model gpt-5.6-sol` failed (Codex with a
+  ChatGPT account does not allow it). So the remote omp logins decide it, not
+  the file.
+- Decision: omp resume is opt-in and best effort. `send` rewrites the header
+  `cwd`, starts `omp --resume <path>` (interactive, so the person can pick a
+  model with `/model`), and the NOTE.md is always written as the fallback.
+  The default for omp is note-only.
+
+**3. Byte transfer: 8 MB per call, both ways. Chunk it.**
+- `hc exec -i` and `hc file write` refuse more than 8 MB of stdin
+  (`invalid_params: at most 8 MB piped in`). `hc exec` stdout is cut at 8 MB
+  (`[hc] output cut: kept the first 8 MB`), stderr at 1 MB.
+- Chunked (7 MiB per call, `cat >> f.part`, then `sha256sum`, then `mv`),
+  random data, to `dai`: **50 MB in 3.9 s, 500 MB in 33.6 s** (about
+  15 MB/s), sha256 equal. Chunked pull back (`dd skip=i` per call): 50 MB in
+  4.5 s, byte-exact.
+- Each chunk call is far below the 60 s `--timeout`, so no call needs a
+  longer one.
+- `ssh dai` / `ssh ar-general-dev` also work from this Mac (BatchMode), but
+  the CLI uses only `hc` so it needs no ssh config and works for remote →
+  remote through this Mac.
+- Design change: every transfer goes through one `putFile` / `getFile`
+  helper that chunks at 7 MiB and checks sha256. Git bundles are usually
+  small, but the 8 MB limit makes chunking required, not an optimisation.
+
+**4. `space.new --machine`: ids are machine-prefixed.**
+`herdr-app do space.new --machine ar-general-dev --folder … --name … --tab …
+--argv '[…]' [--task …]` printed
+`{"space":"ar-general-dev/sp1422…","tab":"ar-general-dev/tb2793…","terminal":"ar-general-dev/t1"}`.
+- The terminal address is `<machine>/t<n>`; `hc read`, `hc get`, `hc wait`
+  take it as is. The terminal's labels hold the local ids (no prefix).
+- The agent runs inside the login shell wrapper; `hc get` shows
+  `foreground.argv` = the agent's argv and `report.app` = `claude-code`.
+- `space.close --id <machine>/sp… --confirmed true` closes it. Closed spaces
+  stay in `herdr-app ls` → `recent` (by design).
+
+**5. Space menu item: no hook.** The `spaces` mod opens
+`openOverlay({mod: "menu", props: {tab: "space", target: {id}}})`, and
+`menu/main.js` has a fixed item list per `tab` (Rename, New/Open/Remove
+worktree, Close). The only layout setting is `terminal_menu`, which replaces
+the whole terminal right-click menu, not the space menu. A real Space menu
+item needs clones of both `spaces` and `menu` plus a cloned layout. The `+`
+menu (`new-menu`) lists `knownAgents()` only.
+- Decision for the mod: entry points that need no fork:
+  1. a key binding `"mod.open:handoff"` (the mod's `mod.json` overlay is the
+     dialog; `mod.open` toggles it), also reachable from the palette
+     (`app.palette` → `mod.open`);
+  2. the dialog reads the focused space (`focused().space`) as the source.
+- Ask Herdr for a menu extension point (for example items from
+  `shared("menu.space.items")`). Until then, no Space menu item.
 
 ## Done when
 
