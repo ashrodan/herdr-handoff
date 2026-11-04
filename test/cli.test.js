@@ -62,3 +62,21 @@ test('describeTerminal reads the agent from hc get status.app and the tab label'
   const t = describeTerminal({ address: 'dai/t4', status: { app: 'claude-code', state: 'done' }, foreground: { name: '2.1.318', pid: 7, cwd: '/w' }, labels: { 'herdr.tab': 'tb1', 'herdr.space': 'sp1' } });
   assert.deepEqual(t, { address: 'dai/t4', kind: 'claude', pid: 7, cwd: '/w', tab: 'tb1', space: 'sp1', where: null });
 });
+
+test('eventWriter: JSON lines, file reset on start, no-op without a file', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { eventWriter } = await import('../lib/cli.js');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hh-ev-')), 'ev.jsonl');
+  fs.writeFileSync(f, 'old\n');
+  const w = eventWriter(f);
+  w({ step: 'base', title: 'Base' });
+  w({ step: 'base', title: 'Base', done: true });
+  const lines = fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1].done, true);
+  assert.equal(typeof lines[0].at, 'number');
+  eventWriter(undefined)({ step: 'x' });
+  fs.rmSync(path.dirname(f), { recursive: true });
+});

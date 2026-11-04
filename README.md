@@ -3,8 +3,48 @@
 Hand a Herdr space or git worktree to another Herdr machine: the branch, the
 uncommitted changes and the agent's context move, and a new space opens there.
 
-Status: the CLI (`plan`, `send`, `status`) works. The Herdr mod (dialog) is
-not built yet. See [SPEC.md](SPEC.md), including the spike results.
+Status: the CLI (`plan`, `send`, `status`) and the Herdr dialog (`mods/handoff`)
+work. See [SPEC.md](SPEC.md), including the spike results.
+
+## Try it
+
+```sh
+scripts/install.sh --key cmd-shift-y   # copy the mod into Herdr, bind a key (optional)
+```
+
+Then focus a space whose terminal is in a git checkout and press the key (or
+run `herdr-app do mod.open --name handoff`, or `mod.open` from the palette).
+Pick a machine: the dialog shows what moves and every step. **Hand off** runs
+it and shows each step; **Open the new space** goes there.
+
+To try it without risk, use a scratch repo:
+
+```sh
+mkdir /tmp/hh-try && cd /tmp/hh-try && git init -b try && echo a > a && git add a && git commit -m init
+echo b >> a; echo new > n          # some uncommitted work
+herdr-app do space.new --folder /tmp/hh-try --name hh-try
+```
+
+Afterwards, close both spaces and remove `~/hh-try` and
+`~/.herdr/worktrees/hh-try` on the target.
+
+### Dialog commands
+
+`herdr-app do handoff.<command>` reaches an open dialog (Herdr has no click
+command, so these are how a script drives it):
+
+| Command | Does |
+| --- | --- |
+| `to:<machine>` / `to:here` | pick the target and read the plan |
+| `agent:claude\|omp\|codex\|none` | pick the agent for the new space |
+| `resume` | toggle "Move the conversation" |
+| `send` | hand off (same as the button or Enter) |
+| `refresh` | read the plan again |
+| `close` | close the dialog |
+
+The dialog only runs the CLI (`plan --json`, then `send --json --events
+<file>`) and reads its JSON; it writes nothing itself. Herdr has no hook for a
+Space menu item yet (SPEC.md, spike 5), so it opens by key or palette.
 
 ## Use
 
@@ -23,7 +63,7 @@ bin/herdr-handoff send --from /home/me/.herdr/worktrees/app/feat-x --on-from dai
 bin/herdr-handoff status          # recent handoffs
 ```
 
-`plan` and `send` take `--json`. `send` exits 3 when the plan refuses (for
+`plan` and `send` take `--json`; `send --events <file>` also writes each step as a JSON line (the dialog reads it). `send` exits 3 when the plan refuses (for
 example, the branch is checked out on the target already).
 
 What happens:

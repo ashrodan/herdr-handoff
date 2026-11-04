@@ -1,7 +1,7 @@
 # herdr-handoff: move a space or worktree to another Herdr machine
 
 Status: spikes done (see Spike results). CLI `plan`/`send`/`status` built and
-tested (see Done when). Mod not built. Written 2026-11-04 from Herdr's
+tested (see Done when). Mod (dialog) built and tested. Written 2026-11-04 from Herdr's
 `~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`, the shipped `worktree` mod,
 `hc --help`, and live probes of the two machines named below.
 
@@ -282,7 +282,12 @@ ignored `.env` and `node_modules/`):
 - [x] Killed (SIGKILL, `HERDR_HANDOFF_DIE_AFTER=worktree`) and re-run: finished,
       one space, no leftover refs or bundle files. Plain re-run: every step
       reports "already".
-- [ ] `herdr-app check mods/handoff`: the mod is not built.
+- [x] `herdr-app check mods/handoff` passes. In the real window, on a scratch
+      repo and demo space: the dialog showed the plan (1 staged, 1 unstaged,
+      1 untracked, `.env` stays), `handoff.send` ran it to `ar-general-dev`
+      with live steps, and the agent there read NOTE.md and reported that
+      exact state. A second send through the dialog reused the clone,
+      worktree and space.
 - [x] Reverse (`dai` → here, `--base`): fast-forwarded the branch, status and
       hashes equal; it refused while the branch was checked out here.
 - [x] `npm test`: slug, status parsing, plan building, note text, chunked
