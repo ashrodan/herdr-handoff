@@ -56,3 +56,9 @@ test('placeSession: claude unchanged under the new slug; omp header cwd rewritte
   assert.equal(JSON.parse(lines[1]).cwd, where.worktree);
   assert.equal(lines[2], '{"type":"message","cwd":"/tmp/o1"}');
 });
+
+test('describeTerminal reads the agent from hc get status.app and the tab label', async () => {
+  const { describeTerminal } = await import('../lib/agent.js');
+  const t = describeTerminal({ address: 'dai/t4', status: { app: 'claude-code', state: 'done' }, foreground: { name: '2.1.318', pid: 7, cwd: '/w' }, labels: { 'herdr.tab': 'tb1', 'herdr.space': 'sp1' } });
+  assert.deepEqual(t, { address: 'dai/t4', kind: 'claude', pid: 7, cwd: '/w', tab: 'tb1', space: 'sp1', where: null });
+});

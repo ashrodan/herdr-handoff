@@ -289,9 +289,20 @@ ignored `.env` and `node_modules/`):
       transfer (fake `hc`), argument parsing.
 - [x] Scratch repos and demo spaces closed and removed.
 
-Not yet run: `--resume` end to end through `send` (the parts were run in
-spikes 1 and 4), omp handoff, remote → remote, a bundle over 8 MB through
-`send`.
+- [x] `--resume` through `send`: a local Claude agent's conversation moved to
+      `ar-general-dev`; the new agent read NOTE.md, then answered the code word
+      given before the handoff.
+- [x] A 19.5 MB bundle (20 MB untracked file) through `send`, in 3 chunks.
+- [x] Remote → remote (`ar-general-dev` → `dai`, relayed here): HEAD, status
+      and hashes equal on all three machines.
+
+Found on the way: `hc ls` gives a terminal's folder as the shell has it
+(`/tmp/x`) and git gives the real path (`/private/tmp/x`), so local folders
+are compared by `realpath`. `hc get` names the agent in `status.app`. Claude
+asks to trust a folder it has not seen; a new worktree under
+`~/.herdr/worktrees` on the remotes did not ask, a new `/tmp` folder here did.
+
+Not yet run: an omp handoff through `send` (spike 2 covers the file move).
 
 
 - `herdr-handoff plan` on this repo to `dai` lists the right branch,
