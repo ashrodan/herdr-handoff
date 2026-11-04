@@ -1,6 +1,7 @@
 # herdr-handoff: move a space or worktree to another Herdr machine
 
-Status: spikes done (see Spike results); CLI being built. Written 2026-11-04 from Herdr's
+Status: spikes done (see Spike results). CLI `plan`/`send`/`status` built and
+tested (see Done when). Mod not built. Written 2026-11-04 from Herdr's
 `~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`, the shipped `worktree` mod,
 `hc --help`, and live probes of the two machines named below.
 
@@ -264,6 +265,34 @@ menu (`new-menu`) lists `knownAgents()` only.
   `shared("menu.space.items")`). Until then, no Space menu item.
 
 ## Done when
+
+Progress (2026-11-04), checked by hand with a scratch repo (commit, staged
+change, staged delete, staged + unstaged on one file, unstaged change,
+untracked files incl. a space in the name, symlink, executable, binary,
+ignored `.env` and `node_modules/`):
+
+- [x] `plan` on this repo to `dai`: right branch, commits, untracked files;
+      `git status` here unchanged, nothing created on `dai`.
+- [x] `send` to `dai`: `git status --porcelain=v2`, `git ls-files -s` and
+      `git hash-object` of every file equal on both sides.
+- [x] `.env` and `node_modules/` did not arrive.
+- [x] A space opened on `dai` with the task typed in. Claude there stopped at
+      "Login expired" (`dai` is not logged in, see spike results). On
+      `ar-general-dev` the agent read NOTE.md and checked the state itself.
+- [x] Killed (SIGKILL, `HERDR_HANDOFF_DIE_AFTER=worktree`) and re-run: finished,
+      one space, no leftover refs or bundle files. Plain re-run: every step
+      reports "already".
+- [ ] `herdr-app check mods/handoff`: the mod is not built.
+- [x] Reverse (`dai` → here, `--base`): fast-forwarded the branch, status and
+      hashes equal; it refused while the branch was checked out here.
+- [x] `npm test`: slug, status parsing, plan building, note text, chunked
+      transfer (fake `hc`), argument parsing.
+- [x] Scratch repos and demo spaces closed and removed.
+
+Not yet run: `--resume` end to end through `send` (the parts were run in
+spikes 1 and 4), omp handoff, remote → remote, a bundle over 8 MB through
+`send`.
+
 
 - `herdr-handoff plan` on this repo to `dai` lists the right branch,
   changes and commands, and changes nothing (check `git status` both sides).
