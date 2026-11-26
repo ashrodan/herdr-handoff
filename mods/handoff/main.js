@@ -10,7 +10,8 @@
 // Open: `mod.open:handoff` (bind a key in keys.json, or the palette), or
 // `herdr-app do mod.open --name handoff`, the handoff-button mod, or the
 // handoff-menu terminal right-click. Props: {space?} or {terminal?}
-// (default: the focused space). Commands: handoff.to:<machine|here>, handoff.agent:<name>,
+// (default: the focused space), and {to?: <machine|here>} to preselect the
+// target (the Summary mod's chat does). Commands: handoff.to:<machine|here>, handoff.agent:<name>,
 // handoff.resume (toggle), handoff.send, handoff.refresh, handoff.close.
 
 import { View, div, svg } from "gpui-kit";
@@ -55,7 +56,9 @@ export default class Handoff extends View {
     this.plan = null; // { state: "loading" | "ok" | "error", plan, error, at }
     this.run = null; // { state: "sending" | "done" | "error", events: {}, order, result, error, file }
     const targets = this.targets();
-    if (targets.length === 1) { this.to = targets[0]; this.refresh(cx); }
+    const asked = props()?.to;
+    const to = targets.includes(asked) ? asked : targets.length === 1 ? targets[0] : null;
+    if (to) { this.to = to; this.refresh(cx); }
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
