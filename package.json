@@ -1,0 +1,10 @@
+{
+  "name": "herdr-handoff",
+  "version": "0.1.0",
+  "description": "Hand a Herdr space or git worktree to another Herdr machine",
+  "type": "module",
+  "bin": { "herdr-handoff": "bin/herdr-handoff" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "license": "MIT"
+}
